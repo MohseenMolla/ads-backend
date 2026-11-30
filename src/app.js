@@ -10,6 +10,7 @@ import courseRoutes from "./routes/course.routes.js";
 import aiRoutes from "./routes/aiRoutes.js";
 import analyticsRoutes from "./routes/analytics.routes.js";
 import settingRoutes from "./routes/setting.routes.js";
+import studentRoutes from "./routes/student.routes.js";
 
 dotenv.config();
 
@@ -46,6 +47,9 @@ app.use("/api/analytics", analyticsRoutes);
 
 // Dynamic Site Settings (Hero, Exam Routine Image, Class Routine Image)
 app.use("/api/settings", settingRoutes);
+
+// Batch ADS 251 Student Portfolios
+app.use("/api/students", studentRoutes);
 
 // AI Chatbot
 app.use("/api/v1/ai", aiRoutes);
