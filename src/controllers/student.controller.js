@@ -1140,3 +1140,92 @@ export const bulkUpdateSerials = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
+
+const escapeXml = (str = "") =>
+  String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+
+// @desc    Generate dynamic SEO XML sitemap including all approved & published student portfolios
+// @route   GET /api/students/sitemap.xml (and /sitemap.xml)
+export const getStudentsSitemapXml = async (req, res) => {
+  try {
+    const siteUrl = (process.env.FRONTEND_URL || "https://ads251.netlify.app").replace(/\/+$/, "");
+    const today = new Date().toISOString().split("T")[0];
+
+    const staticUrls = [
+      { loc: "/", lastmod: today, changefreq: "daily", priority: "1.0" },
+      { loc: "/About", lastmod: today, changefreq: "daily", priority: "0.95" },
+      { loc: "/gub-cgpa-calculator", lastmod: today, changefreq: "weekly", priority: "0.95" },
+      { loc: "/ai-chat", lastmod: today, changefreq: "daily", priority: "0.90" },
+      { loc: "/class", lastmod: today, changefreq: "weekly", priority: "0.90" },
+      { loc: "/exam", lastmod: today, changefreq: "weekly", priority: "0.85" },
+      { loc: "/labwep", lastmod: today, changefreq: "monthly", priority: "0.85" },
+      { loc: "/student-portal", lastmod: today, changefreq: "monthly", priority: "0.75" },
+      { loc: "/fourtclass", lastmod: today, changefreq: "weekly", priority: "0.70" },
+      { loc: "/login", lastmod: today, changefreq: "monthly", priority: "0.60" },
+      { loc: "/signup", lastmod: today, changefreq: "monthly", priority: "0.60" },
+    ];
+
+    const students = await Student.find({
+      isPublished: true,
+      approvalStatus: { $in: ["approved", null] },
+    })
+      .sort({ displayOrder: 1, createdAt: 1 })
+      .select("name slug studentId batch photoUrl updatedAt")
+      .lean();
+
+    const staticXml = staticUrls
+      .map(
+        (u) => `  <url>
+    <loc>${escapeXml(`${siteUrl}${u.loc}`)}</loc>
+    <lastmod>${u.lastmod}</lastmod>
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`
+      )
+      .join("\n");
+
+    const studentXml = students
+      .map((s) => {
+        const lastmod = s.updatedAt
+          ? new Date(s.updatedAt).toISOString().split("T")[0]
+          : today;
+        const imageBlock = s.photoUrl
+          ? `
+    <image:image>
+      <image:loc>${escapeXml(s.photoUrl)}</image:loc>
+      <image:title>${escapeXml(`${s.name} - Student Portfolio (${s.studentId})`)}</image:title>
+      <image:caption>${escapeXml(`${s.name}, B.Sc. in Artificial Intelligence and Data Science (${s.batch || "ADS 251"}), Green University of Bangladesh`)}</image:caption>
+    </image:image>`
+          : "";
+
+        return `  <url>
+    <loc>${escapeXml(`${siteUrl}/${s.slug}`)}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>${imageBlock}
+  </url>`;
+      })
+      .join("\n");
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9
+        http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
+${staticXml}
+${studentXml}
+</urlset>`;
+
+    res.setHeader("Content-Type", "application/xml; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.status(200).send(xml);
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};

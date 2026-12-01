@@ -16,6 +16,7 @@ import {
   deleteStudent,
   updateStudentSerial,
   bulkUpdateSerials,
+  getStudentsSitemapXml,
 } from "../controllers/student.controller.js";
 import { verifyToken, isSuperAdmin, optionalAuth } from "../middlewares/auth.middleware.js";
 
@@ -58,8 +59,9 @@ const uploadStudentImages = (req, res, next) => {
   });
 };
 
-// 1. Public student directory for About page
+// 1. Public student directory for About page & dynamic XML sitemap
 router.get("/", getPublicStudents);
+router.get("/sitemap.xml", getStudentsSitemapXml);
 
 // 2. Super Admin full management list
 router.get("/admin/all", verifyToken, isSuperAdmin, getAllStudentsAdmin);
