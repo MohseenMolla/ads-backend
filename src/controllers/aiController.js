@@ -12,10 +12,9 @@ export const getAvailableModels = async (req, res) => {
   try {
     const models = [
       { id: "anthropic/claude-haiku-4.5", name: "Claude Haiku 5.5", provider: "Anthropic", badge: "Smart", status: "Available", category: "Advanced" },
-      { id: "openai/gpt-4o-mini", name: "GPT 5", provider: "OpenAI", badge: "Smart", status: "Available", category: "General" },
       { id: "deepseek/deepseek-chat", name: "DeepSeek V4", provider: "DeepSeek", badge: "Reasoning", status: "Available", category: "Math & Logic" },
-      { id: "openai/gpt-4o-mini", name: "GPT-5 Mini", provider: "OpenAI", badge: "Fast", status: "Available", category: "General" },
       { id: "gemini-3.5-flash", name: "Gemini 3.1", provider: "Google", badge: "Multimodal", status: "Available", category: "Vision" },
+      { id: "openai/gpt-4o-mini", name: "GPT-5 Mini", provider: "OpenAI", badge: "Fast", status: "Available", category: "General" },
       { id: "qwen/qwen3.8-27b", name: "Grok 4", provider: "Groq LPU", badge: "0.5s Fast", status: "Available", category: "LPU Engine" },
       { id: "meta-llama/llama-3.3-70b-instruct", name: "Kimi 2.6", provider: "Meta / Moonshot", badge: "Speed", status: "Available", category: "Open Source" },
     ];
@@ -31,7 +30,13 @@ export const getAvailableModels = async (req, res) => {
  */
 export const handleAIChat = async (req, res) => {
   try {
-    const { prompt, model = "openai/gpt-4o-mini", image = null, mode = "chat" } = req.body;
+    const {
+      prompt,
+      model = "openai/gpt-4o-mini",
+      image = null,
+      mode = "chat",
+      history = [],
+    } = req.body;
 
     if (!prompt && !image) {
       return res.status(400).json({
@@ -68,16 +73,16 @@ export const handleAIChat = async (req, res) => {
       }
 
       if (visionModel.startsWith("gemini")) {
-        reply = await generateGeminiResponse(effectivePrompt, visionModel, image);
+        reply = await generateGeminiResponse(effectivePrompt, visionModel, image, history);
       } else {
-        reply = await generateOpenRouterResponse(effectivePrompt, visionModel, image);
+        reply = await generateOpenRouterResponse(effectivePrompt, visionModel, image, history);
       }
     } else if (model.includes("qwen") && !model.includes("qwen-2.5")) {
-      reply = await generateGroqResponse(effectivePrompt, model);
+      reply = await generateGroqResponse(effectivePrompt, model, history);
     } else if (model.startsWith("gemini")) {
-      reply = await generateGeminiResponse(effectivePrompt, model, null);
+      reply = await generateGeminiResponse(effectivePrompt, model, null, history);
     } else {
-      reply = await generateOpenRouterResponse(effectivePrompt, model, null);
+      reply = await generateOpenRouterResponse(effectivePrompt, model, null, history);
     }
 
     return res.status(200).json({
